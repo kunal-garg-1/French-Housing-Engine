@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Île-de-France Valuation Engine</title>
+    <!-- We use Tailwind CSS for instant, professional startup-level styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-slate-900 to-slate-800 min-h-screen flex items-center justify-center p-6 text-slate-200 font-sans">
+
+    <!-- Main App Container -->
+    <div class="bg-slate-800/50 backdrop-blur-xl border border-slate-700 p-8 rounded-2xl shadow-2xl w-full max-w-lg">
+        
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-500/20 text-blue-400 mb-4 shadow-inner">
+                <i class="fa-solid fa-building text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-white tracking-tight">AI Valuation Engine</h1>
+            <p class="text-slate-400 mt-2 text-sm">Powered by Random Forest Regression</p>
+        </div>
+
+        <!-- Input Form -->
+        <div class="space-y-5">
+            <!-- Property Type -->
+            <div>
+                <label class="block text-sm font-medium text-slate-300 mb-2">Property Type</label>
+                <select id="propType" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                    <option value="false">Apartment</option>
+                    <option value="true">House</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <!-- Size -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Size (sqm)</label>
+                    <input type="number" id="size" placeholder="e.g. 45" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                </div>
+                <!-- Rooms -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Rooms</label>
+                    <input type="number" id="rooms" placeholder="e.g. 2" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button onclick="predictPrice()" id="predictBtn" class="w-full mt-6 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 px-4 rounded-lg shadow-lg shadow-blue-500/30 transition-all duration-200 transform hover:-translate-y-0.5">
+                Calculate Estimate
+            </button>
+        </div>
+
+        <!-- Result Box (Hidden by default) -->
+        <div id="resultBox" class="hidden mt-8 p-6 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center transition-all duration-500">
+            <p class="text-emerald-400 text-sm font-semibold uppercase tracking-wider mb-1">Estimated Market Value</p>
+            <h2 id="priceText" class="text-4xl font-bold text-white tracking-tight">€0</h2>
+        </div>
+
+    </div>
+
+    <!-- The JavaScript Bridge -->
+    <script>
+        async function predictPrice() {
+            const btn = document.getElementById('predictBtn');
+            const resultBox = document.getElementById('resultBox');
+            const priceText = document.getElementById('priceText');
+
+            // 1. Gather data from our beautiful UI
+            const size = parseFloat(document.getElementById('size').value);
+            const rooms = parseInt(document.getElementById('rooms').value);
+            const isHouse = document.getElementById('propType').value === 'true';
+
+            // Basic validation
+            if(!size || !rooms) {
+                alert("Please enter the size and number of rooms.");
+                return;
+            }
+
+            // Visual loading state
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Analyzing Market...';
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+
+            // 2. Prepare the JSON packet for our FastAPI Engine
+            // Note: We hardcode central Paris GPS coordinates (Louvre area) for simplicity in the UI right now.
+            const payload = {
+                surface_reelle_bati: size,
+                nombre_pieces_principales: rooms,
+                longitude: 2.3522, 
+                latitude: 48.8566,
+                type_local_Maison: isHouse
+            };
+
+            try {
+                // 3. Send data across the bridge to the Backend
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+
+                // 4. Format the result like a real currency (€)
+                const formattedPrice = new Intl.NumberFormat('fr-FR', { 
+                    style: 'currency', 
+                    currency: 'EUR',
+                    maximumFractionDigits: 0
+                }).format(data.predicted_price_euros);
+
+                // 5. Display it!
+                priceText.innerText = formattedPrice;
+                resultBox.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Engine failure:", error);
+                alert("Failed to connect to the AI Engine.");
+            } finally {
+                // Reset button
+                btn.innerHTML = 'Calculate Estimate';
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        }
+    </script>
+</body>
+</html>
